@@ -15,21 +15,49 @@ jobs:
       - name: Clonar RSDKv4
         run: git clone --recursive https://github.com/RSDKModding/RSDKv4-Decompilation rsdkv4
 
-      - name: Diagnostico do ambiente
+      - name: Clonar este repositorio
         run: |
-          echo "PS2DEV=$PS2DEV"
-          echo "PS2SDK=$PS2SDK"
-          echo "--- toolchain cmake ---"
-          find / -name "ps2dev.cmake" 2>/dev/null || true
-          echo "--- ports ---"
-          ls "$PS2DEV/ports" 2>/dev/null || echo "sem pasta ports em PS2DEV"
-          ls "$PS2SDK/ports" 2>/dev/null || echo "sem pasta ports em PS2SDK"
-          echo "--- bibliotecas ---"
-          find / \( -name "libSDL2*" -o -name "libvorbis*" -o -name "libogg*" -o -name "libz.a" \) 2>/dev/null | head -n 30 || true
+          git clone https://github.com/${{ github.repository }} port
+          git -C port checkout ${{ github.sha }}
 
-      - name: Configurar CMake (teste)
+      - name: Diagnostico do RSDKv4
         run: |
           cd rsdkv4
-          TOOLCHAIN=$(find / -name "ps2dev.cmake" 2>/dev/null | head -n 1)
-          echo "Usando toolchain: $TOOLCHAIN"
-          cmake -B build -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" -DCMAKE_BUILD_TYPE=Release || echo "CMAKE FALHOU (esperado na primeira rodada)"
+          echo "--- pasta platforms ---"
+          ls platforms || true
+          echo "--- CMakeLists linhas 85-125 ---"
+          sed -n '85,125p' CMakeLists.txt
+          echo "--- CMakeLists linhas 160-200 ---"
+          sed -n '160,200p' CMakeLists.txt
+          echo "--- Linux.cmake ---"
+          cat platforms/Linux.cmake 2>/dev/null || echo "sem Linux.cmake"
+          echo "--- deteccao de plataforma no codigo ---"
+          grep -n "RETRO_PLATFORM\|RETRO_UNKNOWN\|__linux__\|RETRO_USING_SDL2" RSDKv4/RetroEngine.hpp | head -n 60
+
+      - name: Configurar CMake
+        run: |
+          cp port/ps2/PS2.cmake rsdkv4/platforms/PS2.cmake
+          cd rsdkv4
+          TOOLCHAIN=$PS2SDK/ps2dev.cmake
+          cmake -B build \
+            -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DPLATFORM=PS2 \
+            -DRETRO_MOD_LOADER=off \
+            -DRETRO_NETWORKING=off \
+            -DRETRO_DISABLE_PLUS=on \
+            > cmake.log 2>&1
+          code=$?
+          tail -n 60 cmake.log
+          exit $code
+
+      - name: Compilar
+        run: |
+          cd rsdkv4
+          cmake --build build -j2 > build.log 2>&1
+          code=$?
+          echo "--- primeiros erros ---"
+          grep -n "error" build.log | head -n 40 || true
+          echo "--- final do log ---"
+          tail -n 40 build.log
+          exit $code
