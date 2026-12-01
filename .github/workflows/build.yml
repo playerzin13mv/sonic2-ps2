@@ -1,0 +1,35 @@
+name: Build PS2
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: ps2dev/ps2dev:latest
+    steps:
+      - name: Dependencias
+        run: apk add --no-cache git cmake make
+
+      - name: Clonar RSDKv4
+        run: git clone --recursive https://github.com/RSDKModding/RSDKv4-Decompilation rsdkv4
+
+      - name: Diagnostico do ambiente
+        run: |
+          echo "PS2DEV=$PS2DEV"
+          echo "PS2SDK=$PS2SDK"
+          echo "--- toolchain cmake ---"
+          find / -name "ps2dev.cmake" 2>/dev/null || true
+          echo "--- ports ---"
+          ls "$PS2DEV/ports" 2>/dev/null || echo "sem pasta ports em PS2DEV"
+          ls "$PS2SDK/ports" 2>/dev/null || echo "sem pasta ports em PS2SDK"
+          echo "--- bibliotecas ---"
+          find / \( -name "libSDL2*" -o -name "libvorbis*" -o -name "libogg*" -o -name "libz.a" \) 2>/dev/null | head -n 30 || true
+
+      - name: Configurar CMake (teste)
+        run: |
+          cd rsdkv4
+          TOOLCHAIN=$(find / -name "ps2dev.cmake" 2>/dev/null | head -n 1)
+          echo "Usando toolchain: $TOOLCHAIN"
+          cmake -B build -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" -DCMAKE_BUILD_TYPE=Release || echo "CMAKE FALHOU (esperado na primeira rodada)"
