@@ -27,8 +27,6 @@ jobs:
           sed -i 's/#elif defined(__linux__)/#elif defined(__linux__) || defined(RETRO_PS2_BUILD)/' RSDKv4/RetroEngine.hpp
           echo "--- conferindo o sed ---"
           grep -n "RETRO_PS2_BUILD" RSDKv4/RetroEngine.hpp
-          echo "--- RetroEngine.hpp linhas 190 a 210 ---"
-          sed -n '190,210p' RSDKv4/RetroEngine.hpp
 
       - name: Configurar CMake
         run: |
@@ -51,8 +49,12 @@ jobs:
           cd rsdkv4
           code=0
           cmake --build build -j2 -- -k > build.log 2>&1 || code=$?
-          echo "--- primeiros erros ---"
-          grep -n -m 40 "error" build.log || true
+          echo "--- erros de compilacao ---"
+          grep -n -m 40 "error:" build.log || echo "nenhum erro de compilacao"
+          echo "--- erros de linkagem ---"
+          grep -n -m 40 "undefined reference\|cannot find\|ld returned" build.log || echo "nenhum erro de linkagem"
           echo "--- final do log ---"
           tail -n 30 build.log
+          echo "--- arquivos .elf gerados ---"
+          find build -name "*.elf" -exec ls -l {} \; || true
           exit $code
