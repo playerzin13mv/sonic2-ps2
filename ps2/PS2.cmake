@@ -27,6 +27,9 @@ endif()
 separate_arguments(PS2_SDL2_LIBS_LIST UNIX_COMMAND "${PS2_SDL2_LIBS}")
 separate_arguments(PS2_SDL2_CFLAGS_LIST UNIX_COMMAND "${PS2_SDL2_CFLAGS}")
 
+# Marca o build como PS2 (por enquanto o codigo trata como Linux + SDL2)
+target_compile_definitions(RetroEngine PRIVATE RETRO_PS2_BUILD=1)
+
 target_compile_options(RetroEngine PRIVATE ${PS2_SDL2_CFLAGS_LIST})
 
 target_link_libraries(RetroEngine PRIVATE

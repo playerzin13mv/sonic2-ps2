@@ -20,44 +20,48 @@ jobs:
           git clone https://github.com/${{ github.repository }} port
           git -C port checkout ${{ github.sha }}
 
-      - name: Diagnostico do RSDKv4
+      - name: Diagnostico do RetroEngine.hpp
         run: |
           cd rsdkv4
-          echo "--- pasta platforms ---"
-          ls platforms || true
-          echo "--- CMakeLists linhas 85-125 ---"
-          sed -n '85,125p' CMakeLists.txt
-          echo "--- CMakeLists linhas 160-200 ---"
-          sed -n '160,200p' CMakeLists.txt
-          echo "--- Linux.cmake ---"
-          cat platforms/Linux.cmake 2>/dev/null || echo "sem Linux.cmake"
-          echo "--- deteccao de plataforma no codigo ---"
-          grep -n "RETRO_PLATFORM\|RETRO_UNKNOWN\|__linux__\|RETRO_USING_SDL2" RSDKv4/RetroEngine.hpp | head -n 60
+          echo "--- linhas 55 a 135 ---"
+          sed -n '55,135p' RSDKv4/RetroEngine.hpp
+          echo "--- linhas 205 a 225 ---"
+          sed -n '205,225p' RSDKv4/RetroEngine.hpp
+          echo "--- linhas 290 a 320 ---"
+          sed -n '290,320p' RSDKv4/RetroEngine.hpp
 
-      - name: Configurar CMake
+      - name: Adaptar plataforma PS2
         run: |
           cp port/ps2/PS2.cmake rsdkv4/platforms/PS2.cmake
           cd rsdkv4
-          TOOLCHAIN=$PS2SDK/ps2dev.cmake
+          sed -i 's/#elif defined(__linux__)/#elif defined(__linux__) || defined(RETRO_PS2_BUILD)/' RSDKv4/RetroEngine.hpp
+          echo "--- conferindo o sed ---"
+          grep -n "RETRO_PS2_BUILD" RSDKv4/RetroEngine.hpp
+
+      - name: Configurar CMake
+        run: |
+          cd rsdkv4
+          code=0
           cmake -B build \
-            -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" \
+            -DCMAKE_TOOLCHAIN_FILE="$PS2SDK/ps2dev.cmake" \
             -DCMAKE_BUILD_TYPE=Release \
             -DPLATFORM=PS2 \
             -DRETRO_MOD_LOADER=off \
             -DRETRO_NETWORKING=off \
             -DRETRO_DISABLE_PLUS=on \
-            > cmake.log 2>&1
-          code=$?
-          tail -n 60 cmake.log
+            > cmake.log 2>&1 || code=$?
+          tail -n 30 cmake.log
           exit $code
 
       - name: Compilar
         run: |
           cd rsdkv4
-          cmake --build build -j2 > build.log 2>&1
-          code=$?
+          code=0
+          cmake --build build -j2 > build.log 2>&1 || code=$?
+          echo "--- primeiras linhas do log ---"
+          head -n 30 build.log
           echo "--- primeiros erros ---"
-          grep -n "error" build.log | head -n 40 || true
+          grep -n -m 30 "error" build.log || true
           echo "--- final do log ---"
           tail -n 40 build.log
           exit $code
