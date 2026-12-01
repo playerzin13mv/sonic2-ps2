@@ -20,16 +20,6 @@ jobs:
           git clone https://github.com/${{ github.repository }} port
           git -C port checkout ${{ github.sha }}
 
-      - name: Diagnostico do RetroEngine.hpp
-        run: |
-          cd rsdkv4
-          echo "--- linhas 55 a 135 ---"
-          sed -n '55,135p' RSDKv4/RetroEngine.hpp
-          echo "--- linhas 205 a 225 ---"
-          sed -n '205,225p' RSDKv4/RetroEngine.hpp
-          echo "--- linhas 290 a 320 ---"
-          sed -n '290,320p' RSDKv4/RetroEngine.hpp
-
       - name: Adaptar plataforma PS2
         run: |
           cp port/ps2/PS2.cmake rsdkv4/platforms/PS2.cmake
@@ -37,6 +27,8 @@ jobs:
           sed -i 's/#elif defined(__linux__)/#elif defined(__linux__) || defined(RETRO_PS2_BUILD)/' RSDKv4/RetroEngine.hpp
           echo "--- conferindo o sed ---"
           grep -n "RETRO_PS2_BUILD" RSDKv4/RetroEngine.hpp
+          echo "--- RetroEngine.hpp linhas 190 a 210 ---"
+          sed -n '190,210p' RSDKv4/RetroEngine.hpp
 
       - name: Configurar CMake
         run: |
@@ -49,6 +41,7 @@ jobs:
             -DRETRO_MOD_LOADER=off \
             -DRETRO_NETWORKING=off \
             -DRETRO_DISABLE_PLUS=on \
+            -DRETRO_USE_HW_RENDER=off \
             > cmake.log 2>&1 || code=$?
           tail -n 30 cmake.log
           exit $code
@@ -57,11 +50,9 @@ jobs:
         run: |
           cd rsdkv4
           code=0
-          cmake --build build -j2 > build.log 2>&1 || code=$?
-          echo "--- primeiras linhas do log ---"
-          head -n 30 build.log
+          cmake --build build -j2 -- -k > build.log 2>&1 || code=$?
           echo "--- primeiros erros ---"
-          grep -n -m 30 "error" build.log || true
+          grep -n -m 40 "error" build.log || true
           echo "--- final do log ---"
-          tail -n 40 build.log
+          tail -n 30 build.log
           exit $code
